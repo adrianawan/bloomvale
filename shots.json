@@ -1,0 +1,6 @@
+[
+  { "name": "1-title.jpg", "query": "?shot=start&seed=7", "shows": "the title screen over the floating island" },
+  { "name": "2-play.jpg", "query": "?shot=play&seed=7", "shows": "four seed kinds at different growth stages beside the garden ring" },
+  { "name": "3-build.jpg", "query": "?shot=build&seed=7", "shows": "a pergola grown from stonefruit, vine braid, glow-bloom and cloud blocks, with three pedestals bloomed" },
+  { "name": "4-fall.jpg", "query": "?shot=fall&seed=7", "shows": "the underside of the island lit by planted glow-blooms while a fall costs a heart" }
+]
