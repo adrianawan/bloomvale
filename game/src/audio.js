@@ -1,6 +1,6 @@
-// Sound: every note is synthesised in the browser with the WebAudio API, so the game ships no
-// audio files at all. A slow pentatonic pad runs under the play, and each action has its own
-// short sound so feedback is never silent.
+// Sound. Every note is synthesised in the browser with WebAudio, so the game ships no audio
+// files at all. A slow pentatonic pad runs under play, and each action has its own short sound so
+// feedback is never silent: a dig, a placement, a seed taking root, a stage of growth, a bloom.
 export class Sound {
   constructor() {
     this.ctx = null;
@@ -12,14 +12,15 @@ export class Sound {
     this.timer = 0;
   }
 
+  /** Called on the first click: browsers only allow audio after a user gesture. */
   start() {
     if (this.ctx) {
       this.ctx.resume?.();
       return;
     }
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    this.ctx = new Ctx();
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return;
+    this.ctx = new Context();
     this.master = this.ctx.createGain();
     this.master.gain.value = 0.5;
     this.master.connect(this.ctx.destination);
@@ -40,18 +41,18 @@ export class Sound {
 
   tone(freq, duration, { type = 'sine', gain = 0.14, when = 0, glide = 0, target = this.master } = {}) {
     if (!this.ctx || !target) return;
-    const t = this.ctx.currentTime + when;
+    const at = this.ctx.currentTime + when;
     const osc = this.ctx.createOscillator();
     const env = this.ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, t);
-    if (glide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, glide), t + duration);
-    env.gain.setValueAtTime(0.0001, t);
-    env.gain.exponentialRampToValueAtTime(gain, t + 0.012);
-    env.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.frequency.setValueAtTime(freq, at);
+    if (glide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, glide), at + duration);
+    env.gain.setValueAtTime(0.0001, at);
+    env.gain.exponentialRampToValueAtTime(gain, at + 0.012);
+    env.gain.exponentialRampToValueAtTime(0.0001, at + duration);
     osc.connect(env).connect(target);
-    osc.start(t);
-    osc.stop(t + duration + 0.05);
+    osc.start(at);
+    osc.stop(at + duration + 0.05);
   }
 
   noise(duration, gain = 0.16, frequency = 900, when = 0, q = 1.2) {
@@ -83,14 +84,14 @@ export class Sound {
       const root = roots[Math.floor(this.step / 8) % roots.length];
       if (this.step % 2 === 0) {
         const semitone = scale[Math.floor(this.step / 2) % scale.length] + root;
-        const freq = 220 * Math.pow(2, semitone / 12);
+        const freq = 220 * 2 ** (semitone / 12);
         this.tone(freq, 1.5, { type: 'triangle', gain: 0.075, when, target: this.musicGain });
         this.tone(freq * 2, 0.9, { type: 'sine', gain: 0.03, when: when + 0.02, target: this.musicGain });
       }
       if (this.step % 8 === 0) {
-        const padRoot = 110 * Math.pow(2, root / 12);
-        this.tone(padRoot, 3.4, { type: 'sine', gain: 0.06, when, target: this.musicGain });
-        this.tone(padRoot * 1.5, 3.2, { type: 'sine', gain: 0.035, when: when + 0.05, target: this.musicGain });
+        const pad = 110 * 2 ** (root / 12);
+        this.tone(pad, 3.4, { type: 'sine', gain: 0.06, when, target: this.musicGain });
+        this.tone(pad * 1.5, 3.2, { type: 'sine', gain: 0.035, when: when + 0.05, target: this.musicGain });
       }
       this.nextBeat += 0.34;
       this.step += 1;
@@ -113,14 +114,19 @@ export class Sound {
     this.noise(0.1, 0.05, 2200, 0.02, 2);
   }
 
+  /** A soft upward ping each time a sprout visibly changes stage. */
+  sprout(stage = 0) {
+    this.tone(360 + stage * 90, 0.12, { type: 'sine', gain: 0.045, glide: 520 + stage * 90 });
+  }
+
   grow() {
     this.tone(660, 0.28, { type: 'triangle', gain: 0.09 });
     this.tone(990, 0.34, { type: 'sine', gain: 0.055, when: 0.06 });
   }
 
   bloom() {
-    [0, 4, 7, 12].forEach((semi, i) => {
-      this.tone(330 * Math.pow(2, semi / 12), 1.4, { type: 'triangle', gain: 0.08, when: i * 0.11 });
+    [0, 4, 7, 12].forEach((semitone, i) => {
+      this.tone(330 * 2 ** (semitone / 12), 1.4, { type: 'triangle', gain: 0.08, when: i * 0.11 });
     });
   }
 
@@ -130,8 +136,8 @@ export class Sound {
   }
 
   win() {
-    [0, 4, 7, 12, 16, 19, 24].forEach((semi, i) => {
-      this.tone(262 * Math.pow(2, semi / 12), 1.6, { type: 'triangle', gain: 0.085, when: i * 0.13 });
+    [0, 4, 7, 12, 16, 19, 24].forEach((semitone, i) => {
+      this.tone(262 * 2 ** (semitone / 12), 1.6, { type: 'triangle', gain: 0.085, when: i * 0.13 });
     });
   }
 
@@ -144,8 +150,8 @@ export class Sound {
   }
 
   seedFound() {
-    [0, 5, 10, 12].forEach((semi, i) => {
-      this.tone(440 * Math.pow(2, semi / 12), 0.9, { type: 'sine', gain: 0.07, when: i * 0.07 });
+    [0, 5, 10, 12].forEach((semitone, i) => {
+      this.tone(440 * 2 ** (semitone / 12), 0.9, { type: 'sine', gain: 0.07, when: i * 0.07 });
     });
   }
 }

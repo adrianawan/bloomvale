@@ -1,13 +1,14 @@
-// Rendering: the three.js stage the island hangs in (sky dome, drifting cloud banks, water,
-// flowers, far islets), one mesh per 16x16 chunk of voxels, the aimed-cell outline and the
-// particle puffs that say something just happened. mesher.js does the voxel work.
+// Rendering: the three.js stage the island hangs in — a gradient sky, a low warm sun, drifting
+// cloud banks, far islets, flowers and grass tufts — plus one mesh per 16x16 chunk of voxels,
+// the outline on the aimed cell and the particle puffs that say something just happened.
+// mesher.js turns voxels into geometry; this file only puts it in the scene.
 import * as THREE from 'three';
-import { FOG, GRASS, WORLD } from './config.js';
+import { CRYSTAL, FOG, GRASS, POD, WORLD } from './config.js';
 import { buildChunkGeometry } from './mesher.js';
 import { createRandom } from './random.js';
 
-/** A soft round sprite texture for the sun, drawn once on a canvas. */
-function softDisc(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') {
+/** A soft round sprite drawn once on a canvas, for the sun. */
+function softDisc(inner, outer) {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 64;
@@ -23,24 +24,28 @@ function softDisc(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') 
   return texture;
 }
 
-/** The sky: a big gradient dome plus a warm sun low over the rim of the isle. */
-function buildSky(scene) {
-  const geometry = new THREE.SphereGeometry(280, 30, 20);
-  const colors = [];
+/** The sky: a big vertex-coloured dome, warm at the horizon and blue overhead. */
+function addSky(scene) {
+  const radius = 280;
+  const geometry = new THREE.SphereGeometry(radius, 30, 20);
   const position = geometry.getAttribute('position');
-  const top = new THREE.Color('#2375cc');
+  const zenith = new THREE.Color('#2375cc');
   const horizon = new THREE.Color('#ffc78d');
   const below = new THREE.Color('#74b3dc');
   const mixed = new THREE.Color();
+  const colors = [];
   for (let i = 0; i < position.count; i += 1) {
-    const y = position.getY(i) / 280;
-    if (y >= 0) mixed.copy(horizon).lerp(top, Math.min(1, Math.pow(y, 0.32)));
-    else mixed.copy(horizon).lerp(below, Math.min(1, -y * 2.4));
+    const height = position.getY(i) / radius;
+    if (height >= 0) mixed.copy(horizon).lerp(zenith, Math.min(1, height ** 0.32));
+    else mixed.copy(horizon).lerp(below, Math.min(1, -height * 2.4));
     colors.push(mixed.r, mixed.g, mixed.b);
   }
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   scene.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
-    vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false,
+    vertexColors: true,
+    side: THREE.BackSide,
+    fog: false,
+    depthWrite: false,
   })));
 
   const sun = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -50,13 +55,13 @@ function buildSky(scene) {
     fog: false,
     blending: THREE.AdditiveBlending,
   }));
-  sun.scale.set(80, 80, 1);
+  sun.scale.set(84, 84, 1);
   sun.position.set(-96, 44, -210);
   scene.add(sun);
 }
 
-/** Cloud banks far below and around the island, so the fall has somewhere to go. */
-function buildClouds(scene) {
+/** Cloud banks far below and around the island, so a fall has somewhere to go. */
+function addClouds(scene) {
   const random = createRandom(5251);
   const white = new THREE.MeshBasicMaterial({ color: '#ffffff' });
   const shaded = new THREE.MeshBasicMaterial({ color: '#dcecf8' });
@@ -65,11 +70,11 @@ function buildClouds(scene) {
     const puff = new THREE.Group();
     const blobs = 2 + Math.floor(random() * 4);
     for (let b = 0; b < blobs; b += 1) {
-      const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), b % 2 ? shaded : white);
-      const s = 2 + random() * 4.5;
-      mesh.scale.set(s * (1 + random() * 0.8), s * 0.62, s * 0.9);
-      mesh.position.set((random() - 0.5) * 10, (random() - 0.5) * 2.2, (random() - 0.5) * 8);
-      puff.add(mesh);
+      const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), b % 2 ? shaded : white);
+      const scale = 2 + random() * 4.5;
+      blob.scale.set(scale * (1 + random() * 0.8), scale * 0.62, scale * 0.9);
+      blob.position.set((random() - 0.5) * 10, (random() - 0.5) * 2.2, (random() - 0.5) * 8);
+      puff.add(blob);
     }
     const angle = random() * Math.PI * 2;
     const radius = 26 + random() * 150;
@@ -79,16 +84,15 @@ function buildClouds(scene) {
       Math.sin(angle) * radius,
     );
     puff.rotation.y = random() * Math.PI;
+    puff.userData.bob = random() * Math.PI * 2;
     group.add(puff);
-    puff.userData.drift = 0.15 + random() * 0.4;
   }
   scene.add(group);
   return group;
 }
 
-/** Three little islets drifting far off, so the sky does not feel empty. */
-function buildFarIslets(scene) {
-  const random = createRandom(881);
+/** Three small islets drifting far off, so the sky does not feel empty. */
+function addFarIslets(scene) {
   const stone = new THREE.MeshBasicMaterial({ color: '#8b93a5' });
   const turf = new THREE.MeshBasicMaterial({ color: '#6fae63' });
   const group = new THREE.Group();
@@ -115,49 +119,57 @@ function buildFarIslets(scene) {
 function buildFlora(world) {
   const positions = [];
   const colors = [];
-  const petals = [[1.0, 0.72, 0.82], [1.0, 0.94, 0.62], [0.93, 0.82, 1.0], [1.0, 0.86, 0.7], [0.96, 0.98, 1.0]];
+  const petals = [
+    [1.0, 0.72, 0.82], [1.0, 0.94, 0.62], [0.93, 0.82, 1.0], [1.0, 0.86, 0.7], [0.96, 0.98, 1.0],
+  ];
+  const stem = [0.32, 0.52, 0.28];
   const random = createRandom(world.seed * 17 + 3);
   let placed = 0;
+
   for (let attempt = 0; attempt < 5000 && placed < 460; attempt += 1) {
     const x = 1 + Math.floor(random() * (world.sx - 2));
     const z = 1 + Math.floor(random() * (world.sz - 2));
     const y = world.top[z * world.sx + x];
     if (world.get(x, y, z) !== GRASS) continue;
     if (world.get(x, y + 1, z) !== 0) continue;
+
     const px = x + 0.5 + (random() - 0.5) * 0.7;
     const pz = z + 0.5 + (random() - 0.5) * 0.7;
     const py = y + 1;
     const tall = 0.22 + random() * 0.3;
-    const isFlower = random() < 0.5;
+    const flower = random() < 0.5;
     const petal = petals[Math.floor(random() * petals.length)];
-    const stem = [0.32, 0.52, 0.28];
     const width = 0.09 + random() * 0.07;
+
+    // Two crossed blades, so a tuft reads from any angle.
     for (let cross = 0; cross < 2; cross += 1) {
-      const dx = cross === 0 ? width : 0.0;
-      const dz = cross === 0 ? 0.0 : width;
+      const dx = cross === 0 ? width : 0;
+      const dz = cross === 0 ? 0 : width;
       const quad = [
         [px - dx, py, pz - dz], [px + dx, py, pz + dz], [px + dx, py + tall, pz + dz],
         [px - dx, py, pz - dz], [px + dx, py + tall, pz + dz], [px - dx, py + tall, pz - dz],
       ];
       for (const vertex of quad) {
         positions.push(vertex[0], vertex[1], vertex[2]);
-        const head = isFlower && vertex[1] > py + tall * 0.55;
-        const c = head ? petal : stem;
-        colors.push(c[0] * 0.95, c[1] * 0.95, c[2] * 0.95);
+        const head = flower && vertex[1] > py + tall * 0.55;
+        const tint = head ? petal : stem;
+        colors.push(tint[0] * 0.95, tint[1] * 0.95, tint[2] * 0.95);
       }
     }
-    if (isFlower) {
+
+    if (flower) {
       const s = 0.075;
-      const headQuad = [
+      const head = [
         [px - s, py + tall, pz], [px + s, py + tall, pz], [px, py + tall + s * 2, pz],
       ];
-      for (const vertex of headQuad) {
+      for (const vertex of head) {
         positions.push(vertex[0], vertex[1], vertex[2]);
         colors.push(petal[0], petal[1], petal[2]);
       }
     }
     placed += 1;
   }
+
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -167,7 +179,7 @@ function buildFlora(world) {
 
 /** Motes: short-lived coloured puffs for digs, plantings, blooms and lost hearts. */
 export class Particles {
-  constructor(scene, max = 600) {
+  constructor(scene, max = 640) {
     this.max = max;
     this.cursor = 0;
     this.items = [];
@@ -189,17 +201,17 @@ export class Particles {
     scene.add(this.points);
   }
 
-  burst(x, y, z, color, count = 12, spread = 1.4, up = 2) {
+  burst(x, y, z, color, count = 12, spread = 1.4, lift = 2) {
     for (let i = 0; i < count; i += 1) {
-      const index = this.cursor;
+      const slot = this.cursor;
       this.cursor = (this.cursor + 1) % this.max;
       const life = 0.5 + Math.random() * 0.6;
-      this.items[index] = {
+      this.items[slot] = {
         x: x + (Math.random() - 0.5) * 0.5,
         y: y + (Math.random() - 0.5) * 0.5,
         z: z + (Math.random() - 0.5) * 0.5,
         vx: (Math.random() - 0.5) * spread,
-        vy: Math.random() * up + 0.4,
+        vy: Math.random() * lift + 0.4,
         vz: (Math.random() - 0.5) * spread,
         life,
         max: life,
@@ -211,7 +223,7 @@ export class Particles {
   update(dt) {
     const positions = this.points.geometry.getAttribute('position');
     const colors = this.points.geometry.getAttribute('color');
-    const color = new THREE.Color();
+    const tip = new THREE.Color();
     for (let i = 0; i < this.max; i += 1) {
       const p = this.items[i];
       if (!p) continue;
@@ -227,8 +239,8 @@ export class Particles {
       p.z += p.vz * dt;
       positions.setXYZ(i, p.x, p.y, p.z);
       const fade = Math.min(1, (p.life / p.max) * 1.6);
-      color.set(p.color);
-      colors.setXYZ(i, color.r * fade, color.g * fade, color.b * fade);
+      tip.set(p.color);
+      colors.setXYZ(i, tip.r * fade, tip.g * fade, tip.b * fade);
     }
     positions.needsUpdate = true;
     colors.needsUpdate = true;
@@ -246,26 +258,30 @@ export class View {
     this.scene.fog = new THREE.Fog(FOG, 56, 160);
     this.camera = new THREE.PerspectiveCamera(74, 16 / 9, 0.08, 460);
     this.scene.add(this.camera);
-    buildSky(this.scene);
-    this.clouds = buildClouds(this.scene);
-    this.islets = buildFarIslets(this.scene);
+
+    addSky(this.scene);
+    this.clouds = addClouds(this.scene);
+    this.islets = addFarIslets(this.scene);
     this.particles = new Particles(this.scene);
+
     this.chunkMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
-    this.chunks = new Map();
     this.chunkGroup = new THREE.Group();
     this.scene.add(this.chunkGroup);
+    this.chunks = new Map();
     this.buildAll();
 
-    const highlightGeometry = new THREE.BoxGeometry(1.004, 1.004, 1.004);
+    // The wire cage on the cell under the crosshair.
     this.highlight = new THREE.LineSegments(
-      new THREE.EdgesGeometry(highlightGeometry),
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)),
       new THREE.LineBasicMaterial({ color: '#1b2b2f', transparent: true, opacity: 0.85 }),
     );
     this.highlight.visible = false;
     this.scene.add(this.highlight);
+
     this.time = 0;
   }
 
+  /** Swap in a freshly generated island: drop the old meshes and build the new ones. */
   attachWorld(world) {
     this.world = world;
     for (const mesh of this.chunks.values()) {
@@ -286,15 +302,19 @@ export class View {
 
   buildAll() {
     this.buildAllChunks();
-    this.flora = new THREE.Mesh(buildFlora(this.world), new THREE.MeshBasicMaterial({ vertexColors: true }));
+    this.flora = new THREE.Mesh(
+      buildFlora(this.world),
+      new THREE.MeshBasicMaterial({ vertexColors: true }),
+    );
     this.scene.add(this.flora);
     this.buildWater();
   }
 
   buildAllChunks() {
-    const count = Math.ceil(WORLD.sx / WORLD.chunk);
-    for (let cx = 0; cx < count; cx += 1) {
-      for (let cz = 0; cz < Math.ceil(WORLD.sz / WORLD.chunk); cz += 1) this.buildChunk(cx, cz);
+    const columns = Math.ceil(WORLD.sx / WORLD.chunk);
+    const rows = Math.ceil(WORLD.sz / WORLD.chunk);
+    for (let cx = 0; cx < columns; cx += 1) {
+      for (let cz = 0; cz < rows; cz += 1) this.buildChunk(cx, cz);
     }
   }
 
@@ -317,7 +337,7 @@ export class View {
     this.chunks.set(key, mesh);
   }
 
-  /** Rebuild the slab holding a voxel, and its neighbours when the voxel sits on a seam. */
+  /** Rebuild the slab holding a voxel, and any neighbour across a chunk seam. */
   rebuildAround(x, z) {
     const size = WORLD.chunk;
     const cx = Math.floor(x / size);
@@ -331,19 +351,22 @@ export class View {
 
   buildWater() {
     const pond = this.world.pond;
-    const geometry = new THREE.CircleGeometry(pond.radius + 0.35, 28);
-    this.water = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
-      color: '#43b7e0',
-      transparent: true,
-      opacity: 0.62,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    }));
+    this.water = new THREE.Mesh(
+      new THREE.CircleGeometry(pond.radius + 0.35, 28),
+      new THREE.MeshBasicMaterial({
+        color: '#43b7e0',
+        transparent: true,
+        opacity: 0.62,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
     this.water.rotation.x = -Math.PI / 2;
     this.water.position.set(pond.x + 0.5, pond.y + 1.02, pond.z + 0.5);
     this.scene.add(this.water);
   }
 
+  /** Outline the aimed cell; seed pods and crystals glow gold so they read as worth breaking. */
   setAim(cell) {
     if (!cell) {
       this.highlight.visible = false;
@@ -351,14 +374,17 @@ export class View {
     }
     this.highlight.visible = true;
     this.highlight.position.set(cell.x + 0.5, cell.y + 0.5, cell.z + 0.5);
+    const precious = cell.id === POD || cell.id === CRYSTAL;
+    this.highlight.material.color.set(precious ? '#ffe08a' : '#1b2b2f');
+    this.highlight.material.opacity = precious ? 1 : 0.85;
   }
 
-  update(dt, time) {
+  update(dt) {
     this.time += dt;
     this.particles.update(dt);
     if (this.water) this.water.position.y = this.world.pond.y + 1.02 + Math.sin(this.time * 1.4) * 0.02;
     for (const puff of this.clouds.children) {
-      puff.position.y += Math.sin(this.time * 0.2 + puff.position.x) * 0.002 * puff.userData.drift;
+      puff.position.y += Math.sin(this.time * 0.2 + puff.userData.bob) * 0.002;
     }
     // Glow-blooms breathe a little, so the light they cast feels alive.
     this.chunkMaterial.color.setScalar(1 + Math.sin(this.time * 2.1) * 0.015);

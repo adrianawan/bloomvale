@@ -1,7 +1,8 @@
 // The gardener's pouch: the eight hotbar slots, how many of each thing is carried, and the rare
-// seeds that go into the garden ring. Counts are keyed by hotbar id ('dirt', 'seed:vine', ...).
+// seeds destined for the garden ring. Counts are keyed by hotbar id ('dirt', 'seed:vine', ...).
 import { HOTBAR } from './config.js';
 
+/** What a fresh gardener walks into the vale with: a little soil and one of each seed. */
 const STARTING = {
   dirt: 6,
   'seed:vine': 2,
@@ -25,7 +26,8 @@ export class Inventory {
   }
 
   item() {
-    return HOTBAR[Math.max(0, Math.min(HOTBAR.length - 1, this.selected))];
+    const index = Math.max(0, Math.min(HOTBAR.length - 1, this.selected));
+    return HOTBAR[index];
   }
 
   count(id) {

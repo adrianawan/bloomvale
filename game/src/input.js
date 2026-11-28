@@ -1,14 +1,19 @@
-// Input: keyboard, mouse look, pointer lock and the wheel. It only records what the gardener
-// is doing; player.js and game.js decide what that means.
+// Input: keyboard, mouse buttons, mouse look, pointer lock and the wheel. It only records what
+// the gardener is doing and queues the one-shot presses; player.js and game.js decide what any
+// of it means.
 const CAPTURED = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-  'Space', 'ShiftLeft', 'ShiftRight', 'KeyE', 'KeyR', 'KeyM', 'KeyP', 'Escape',
+  'Space', 'ShiftLeft', 'ShiftRight', 'KeyE', 'KeyR', 'KeyM', 'KeyP', 'Escape', 'Enter',
 ]);
+
+const DIGIT = /^Digit[1-9]$/;
 
 export class Input {
   constructor(canvas) {
     this.canvas = canvas;
     this.keys = new Set();
+    this.locked = false;
+    this.events = [];
     this.state = {
       forward: 0,
       strafe: 0,
@@ -19,8 +24,6 @@ export class Input {
       lookX: 0,
       lookY: 0,
     };
-    this.events = [];
-    this.locked = false;
     this.bind();
   }
 
@@ -30,10 +33,11 @@ export class Input {
         this.refresh();
         return;
       }
-      if (CAPTURED.has(event.code) || /^Digit[1-9]$/.test(event.code)) event.preventDefault();
+      if (CAPTURED.has(event.code) || DIGIT.test(event.code)) event.preventDefault();
       this.keys.add(event.code);
       this.refresh();
-      if (/^Digit[1-9]$/.test(event.code)) this.events.push({ type: 'select', slot: Number(event.code.slice(5)) - 1 });
+
+      if (DIGIT.test(event.code)) this.events.push({ type: 'select', slot: Number(event.code.slice(5)) - 1 });
       else if (event.code === 'KeyE') this.events.push({ type: 'interact' });
       else if (event.code === 'KeyR') this.events.push({ type: 'restart' });
       else if (event.code === 'KeyM') this.events.push({ type: 'mute' });
@@ -98,7 +102,7 @@ export class Input {
     try {
       const result = this.canvas.requestPointerLock?.();
       // Chrome refuses a lock requested right after an unlock; swallowing that keeps the
-      // console (and the game's own error banner) quiet.
+      // console, and the game's own error banner, quiet.
       if (result && typeof result.catch === 'function') result.catch(() => {});
     } catch { /* pointer lock is unavailable in this browser */ }
   }
@@ -115,7 +119,7 @@ export class Input {
     return look;
   }
 
-  /** Take the queued key and click events. */
+  /** Take the queued one-shot events. */
   consumeEvents() {
     const events = this.events;
     this.events = [];

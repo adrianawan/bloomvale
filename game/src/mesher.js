@@ -1,58 +1,41 @@
-// Meshing: turns a slab of the voxel grid into one three.js geometry. Only faces that touch
-// open air (or water) become quads; each corner is darkened by its neighbours (fake ambient
-// occlusion) and every face is lit by the sky above and by any glow-bloom within reach.
-import { AIR, BLOCKS, WATER, WORLD } from './config.js';
+// Meshing. One slab of the voxel grid in, one three.js geometry out: a quad for every face that
+// touches open air, each corner darkened by its solid neighbours (baked ambient occlusion) and
+// each face lit by the sky above plus any glow-bloom within reach. No textures are loaded.
+import { AIR, BLOCKS, VINE, WATER, WORLD } from './config.js';
 import { jitter3 } from './random.js';
 
+/** The six face directions, with their corner rings wound counter-clockwise from outside. */
 const FACES = [
-  {
-    normal: [1, 0, 0],
-    shade: 0.8,
-    corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]],
-  },
-  {
-    normal: [-1, 0, 0],
-    shade: 0.72,
-    corners: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]],
-  },
-  {
-    normal: [0, 1, 0],
-    shade: 1,
-    corners: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]],
-  },
-  {
-    normal: [0, -1, 0],
-    shade: 0.5,
-    corners: [[0, 0, 1], [0, 0, 0], [1, 0, 0], [1, 0, 1]],
-  },
-  {
-    normal: [0, 0, 1],
-    shade: 0.88,
-    corners: [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]],
-  },
-  {
-    normal: [0, 0, -1],
-    shade: 0.66,
-    corners: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]],
-  },
+  { normal: [1, 0, 0], shade: 0.8, corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]] },
+  { normal: [-1, 0, 0], shade: 0.72, corners: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]] },
+  { normal: [0, 1, 0], shade: 1, corners: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]] },
+  { normal: [0, -1, 0], shade: 0.5, corners: [[0, 0, 1], [0, 0, 0], [1, 0, 0], [1, 0, 1]] },
+  { normal: [0, 0, 1], shade: 0.88, corners: [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]] },
+  { normal: [0, 0, -1], shade: 0.66, corners: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] },
 ];
 
-/** The three neighbours beside one corner of a face, on the outside of the block. */
-function cornerNeighbours(bx, by, bz, face, corner) {
+const AO_STEPS = [1, 0.87, 0.75, 0.62];
+const TRIANGLE_ORDER = [0, 1, 2, 0, 2, 3];
+
+/** The three solid neighbours that meet at one corner, on the outside of the face. */
+function cornerOccluders(x, y, z, face, corner) {
   const axis = face.normal[0] !== 0 ? 0 : face.normal[1] !== 0 ? 1 : 2;
-  const sign = face.normal[axis];
-  const base = [bx, by, bz];
-  base[axis] += sign;
-  const [t1, t2] = [0, 1, 2].filter((a) => a !== axis);
-  const s1 = corner[t1] === 1 ? 1 : -1;
-  const s2 = corner[t2] === 1 ? 1 : -1;
-  const side1 = base.slice(); side1[t1] += s1;
-  const side2 = base.slice(); side2[t2] += s2;
-  const diag = base.slice(); diag[t1] += s1; diag[t2] += s2;
-  return [side1, side2, diag];
+  const outside = [x, y, z];
+  outside[axis] += face.normal[axis];
+  const [first, second] = [0, 1, 2].filter((a) => a !== axis);
+  const signA = corner[first] === 1 ? 1 : -1;
+  const signB = corner[second] === 1 ? 1 : -1;
+  const sideA = outside.slice();
+  sideA[first] += signA;
+  const sideB = outside.slice();
+  sideB[second] += signB;
+  const diagonal = outside.slice();
+  diagonal[first] += signA;
+  diagonal[second] += signB;
+  return [sideA, sideB, diagonal];
 }
 
-/** Build the geometry (positions + per-vertex colours) of one chunk column, or null if empty. */
+/** Build positions and per-vertex colours for one 16x16 chunk column, or null when it is empty. */
 export function buildChunkGeometry(world, chunkX, chunkZ) {
   const size = WORLD.chunk;
   const x0 = chunkX * size;
@@ -62,24 +45,26 @@ export function buildChunkGeometry(world, chunkX, chunkZ) {
 
   const positions = [];
   const colors = [];
-  const glows = world.glows.filter((g) => (
-    g.x >= x0 - 6 && g.x < x1 + 6 && g.z >= z0 - 6 && g.z < z1 + 6
+
+  // Only the glow cells that can reach this chunk matter to the light pass.
+  const glows = world.glows.filter((glow) => (
+    glow.x >= x0 - 6 && glow.x < x1 + 6 && glow.z >= z0 - 6 && glow.z < z1 + 6
   ));
 
   const lightAt = (x, y, z) => {
     const column = world.top[z * world.sx + x] ?? 0;
-    let light = y >= column ? 1 : Math.max(0.4, 1 - (column - y) * 0.07);
+    let light = y >= column ? 1 : Math.max(0.46, 1 - (column - y) * 0.06);
     for (let i = 0; i < glows.length; i += 1) {
-      const g = glows[i];
-      const dx = g.x - x;
-      const dy = g.y - y;
-      const dz = g.z - z;
+      const glow = glows[i];
+      const dx = glow.x - x;
+      const dy = glow.y - y;
+      const dz = glow.z - z;
       const d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 > 36) continue;
-      const fall = 1 - Math.sqrt(d2) / 6;
-      light += g.power * fall * fall * 1.5;
+      if (d2 > 49) continue;
+      const falloff = 1 - Math.sqrt(d2) / 7;
+      light += glow.power * falloff * falloff * 1.7;
     }
-    return Math.min(1.7, light);
+    return Math.min(1.75, light);
   };
 
   for (let y = 0; y < world.sy; y += 1) {
@@ -89,32 +74,49 @@ export function buildChunkGeometry(world, chunkX, chunkZ) {
         if (id === AIR || id === WATER) continue;
         const def = BLOCKS[id];
         const tint = 1 + jitter3(x, y, z) * 0.05;
+        // A vine-braid is a climbing stalk, not a wall, so it meshes as a slim post with
+        // every face showing instead of a full cube.
+
+        const braid = id === VINE;
+        const inset = braid ? 0.26 : 0;
+
         for (let f = 0; f < FACES.length; f += 1) {
           const face = FACES[f];
           const nx = x + face.normal[0];
           const ny = y + face.normal[1];
           const nz = z + face.normal[2];
-          const neighbour = world.get(nx, ny, nz);
-          if (neighbour !== AIR && neighbour !== WATER) continue;
-          const light = lightAt(nx, ny, nz);
+          if (!braid) {
+            const neighbour = world.get(nx, ny, nz);
+            if (neighbour !== AIR && neighbour !== WATER) continue;
+          }
+
+          const light = lightAt(braid ? x : nx, braid ? y : ny, braid ? z : nz);
           const base = face.normal[1] > 0 ? def.top : face.normal[1] < 0 ? def.bottom : def.side;
           const shade = face.shade * tint * light;
-          const quad = face.corners;
-          const ao = [];
-          for (let c = 0; c < 4; c += 1) {
-            const [s1, s2, diag] = cornerNeighbours(x, y, z, face, quad[c]);
-            const n1 = BLOCKS[world.get(s1[0], s1[1], s1[2])].solid ? 1 : 0;
-            const n2 = BLOCKS[world.get(s2[0], s2[1], s2[2])].solid ? 1 : 0;
-            const nd = BLOCKS[world.get(diag[0], diag[1], diag[2])].solid ? 1 : 0;
-            const occluded = n1 && n2 ? 3 : n1 + n2 + nd;
-            ao.push([1, 0.87, 0.75, 0.62][occluded]);
+          const ring = face.corners;
+
+          const ao = [1, 1, 1, 1];
+          if (!braid) {
+            for (let c = 0; c < 4; c += 1) {
+              const [sideA, sideB, diagonal] = cornerOccluders(x, y, z, face, ring[c]);
+              const nearA = BLOCKS[world.get(sideA[0], sideA[1], sideA[2])].solid ? 1 : 0;
+              const nearB = BLOCKS[world.get(sideB[0], sideB[1], sideB[2])].solid ? 1 : 0;
+              const far = BLOCKS[world.get(diagonal[0], diagonal[1], diagonal[2])].solid ? 1 : 0;
+              ao[c] = AO_STEPS[nearA && nearB ? 3 : nearA + nearB + far];
+            }
           }
-          const order = [0, 1, 2, 0, 2, 3];
-          for (const k of order) {
-            const c = quad[k];
-            positions.push(x + c[0], y + c[1], z + c[2]);
-            const m = shade * ao[k];
-            colors.push(base[0] * m, base[1] * m, base[2] * m);
+
+          for (const k of TRIANGLE_ORDER) {
+            const corner = ring[k];
+            positions.push(
+              x + inset + corner[0] * (1 - inset * 2),
+              y + corner[1],
+              z + inset + corner[2] * (1 - inset * 2),
+            );
+            // A vine braid alternates block by block, so a grown column reads as a weave.
+            const weave = braid && (x + y + z) % 2 !== 0 ? 0.72 : 1;
+            const amount = shade * ao[k] * weave;
+            colors.push(base[0] * amount, base[1] * amount, base[2] * amount);
           }
         }
       }
@@ -122,8 +124,5 @@ export function buildChunkGeometry(world, chunkX, chunkZ) {
   }
 
   if (positions.length === 0) return null;
-  return {
-    positions: new Float32Array(positions),
-    colors: new Float32Array(colors),
-  };
+  return { positions: new Float32Array(positions), colors: new Float32Array(colors) };
 }

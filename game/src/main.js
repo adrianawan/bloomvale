@@ -1,8 +1,9 @@
-// Boot: read ?shot= (and ?seed=) for the screenshot scenes, build the game, then run the frame
-// loop. Keeping the loop here means every other file can stay a plain, testable system.
+// Boot. Reads ?shot= (and ?seed=) for the screenshot scenes, builds the game, then runs the
+// frame loop. Keeping the loop here means every other file can stay a plain system.
 import { Game, MODE } from './game.js';
 import { stageShot } from './shots.js';
 
+// A failed module import would otherwise leave a silent black page; surface it in the title.
 window.addEventListener('error', (event) => {
   document.title = `ERROR: ${event.message}`;
   window.__error = event.message;
@@ -26,8 +27,8 @@ const game = new Game(canvas, {
 window.__game = game;
 
 if (shot) {
-  stageShot(shot, game);
   window.__shotReady = false;
+  stageShot(shot, game);
 }
 
 let last = performance.now();
