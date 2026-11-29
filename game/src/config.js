@@ -47,16 +47,16 @@ function makeBlock(name, top, side, bottom = side, extra = {}) {
  */
 export const BLOCKS = [];
 BLOCKS[AIR] = { name: 'air', solid: false, top: [0, 0, 0], side: [0, 0, 0], bottom: [0, 0, 0] };
-BLOCKS[GRASS] = makeBlock('meadow turf', '#86d06d', '#6d9e55', '#8a5a3b', { drop: DIRT });
-BLOCKS[DIRT] = makeBlock('loam', '#8a5a3b', '#8a5a3b', '#7c5134');
-BLOCKS[STONE] = makeBlock('greyrock', '#939bad', '#8d93a3', '#7e8496');
-BLOCKS[WOOD] = makeBlock('barkwood', '#8a5c38', '#7a4f33', '#6c452c');
-BLOCKS[LEAVES] = makeBlock('leafmoss', '#5fb472', '#4f9c62', '#438a55');
-BLOCKS[VINE] = makeBlock('vinebraid', '#4fb872', '#3f9a5e', '#347f4d', { climb: true });
-BLOCKS[GLOW] = makeBlock('glowbloom', '#ffe37a', '#ffd05e', '#f2b94e', { glow: 1 });
-BLOCKS[CLOUD] = makeBlock('cloudtuft', '#f4fbff', '#e6f1fa', '#d3e6f4', { drift: true });
-BLOCKS[POD] = makeBlock('seedpod', '#ffa9c9', '#ff8fb8', '#e376a2', { glow: 0.7 });
-BLOCKS[CRYSTAL] = makeBlock('dewcrystal', '#74f0dd', '#58dcc8', '#48c4b2', { glow: 0.8 });
+BLOCKS[GRASS] = makeBlock('meadow turf', '#63bf4d', '#4a8f3c', '#8a5530', { drop: DIRT });
+BLOCKS[DIRT] = makeBlock('loam', '#9c6136', '#8a5530', '#79492a');
+BLOCKS[STONE] = makeBlock('greyrock', '#a7b0c0', '#8f98ab', '#78808f');
+BLOCKS[WOOD] = makeBlock('barkwood', '#a06a3c', '#8a5a33', '#71482a');
+BLOCKS[LEAVES] = makeBlock('leafmoss', '#4dab57', '#3b8f45', '#2f7839');
+BLOCKS[VINE] = makeBlock('vinebraid', '#35c46a', '#2aa657', '#228747', { climb: true });
+BLOCKS[GLOW] = makeBlock('glowbloom', '#ffe36b', '#ffd23f', '#f5b712', { glow: 1 });
+BLOCKS[CLOUD] = makeBlock('cloudtuft', '#ffffff', '#e8f4ff', '#cfe4f7', { drift: true });
+BLOCKS[POD] = makeBlock('seedpod', '#ff85bd', '#ff5fa8', '#e2468c', { glow: 0.7 });
+BLOCKS[CRYSTAL] = makeBlock('dewcrystal', '#5df3e6', '#37ded0', '#23c3b6', { glow: 0.8 });
 BLOCKS[WATER] = {
   name: 'pondwater',
   solid: false,
@@ -64,7 +64,7 @@ BLOCKS[WATER] = {
   side: [0.3, 0.66, 0.88],
   bottom: [0.3, 0.66, 0.88],
 };
-BLOCKS[STONEFRUIT] = makeBlock('stonefruit', '#c0a878', '#ab9469', '#98825c', { drop: STONE });
+BLOCKS[STONEFRUIT] = makeBlock('stonefruit', '#c9a468', '#b08c56', '#977444', { drop: STONE });
 
 /**
  * The twist, in one table. A seed is a slow, living block: sow it, watch it sprout, and twenty
@@ -74,28 +74,28 @@ export const SEEDS = {
   vine: {
     name: 'Vine seed',
     grows: VINE,
-    color: '#4fb872',
+    color: '#2ec96b',
     ink: '#1d5c33',
     blurb: 'climbs a four-block braid',
   },
   glow: {
     name: 'Glow seed',
     grows: GLOW,
-    color: '#ffd05e',
+    color: '#ffcf3d',
     ink: '#7a5410',
     blurb: 'lights the dark underside',
   },
   stonefruit: {
     name: 'Stonefruit seed',
     grows: STONEFRUIT,
-    color: '#c0a878',
+    color: '#c9a468',
     ink: '#5b4a2c',
     blurb: 'heavy; never drifts',
   },
   cloud: {
     name: 'Cloud seed',
     grows: CLOUD,
-    color: '#e6f1fa',
+    color: '#eef8ff',
     ink: '#5b7488',
     blurb: 'standable, floats upward',
   },
@@ -106,13 +106,13 @@ export const SEED_TYPES = Object.keys(SEEDS);
 /** The hotbar: four mined blocks and the four seed kinds, chosen with keys 1 to 8. */
 export const HOTBAR = [
   { id: 'dirt', block: DIRT, name: 'Loam', color: '#8a5a3b' },
-  { id: 'stone', block: STONE, name: 'Greyrock', color: '#8d93a3' },
+  { id: 'stone', block: STONE, name: 'Greyrock', color: '#8f98ab' },
   { id: 'wood', block: WOOD, name: 'Barkwood', color: '#7a4f33' },
   { id: 'leaves', block: LEAVES, name: 'Leafmoss', color: '#4f9c62' },
-  { id: 'seed:vine', seed: 'vine', name: 'Vine seed', color: '#4fb872' },
-  { id: 'seed:glow', seed: 'glow', name: 'Glow seed', color: '#ffd05e' },
-  { id: 'seed:stonefruit', seed: 'stonefruit', name: 'Stonefruit seed', color: '#c0a878' },
-  { id: 'seed:cloud', seed: 'cloud', name: 'Cloud seed', color: '#e6f1fa' },
+  { id: 'seed:vine', seed: 'vine', name: 'Vine seed', color: '#2ec96b' },
+  { id: 'seed:glow', seed: 'glow', name: 'Glow seed', color: '#ffcf3d' },
+  { id: 'seed:stonefruit', seed: 'stonefruit', name: 'Stonefruit seed', color: '#c9a468' },
+  { id: 'seed:cloud', seed: 'cloud', name: 'Cloud seed', color: '#eef8ff' },
 ];
 
 export const PLAYER = {

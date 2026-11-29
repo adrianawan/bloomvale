@@ -1,6 +1,6 @@
 [
-  { "name": "1-title.jpg", "query": "?shot=start&seed=7", "shows": "the title screen over the floating island" },
-  { "name": "2-play.jpg", "query": "?shot=play&seed=7", "shows": "four seed kinds at different growth stages beside the garden ring" },
-  { "name": "3-build.jpg", "query": "?shot=build&seed=7", "shows": "a pergola grown from stonefruit, vine braid, glow-bloom and cloud blocks, with three pedestals bloomed" },
-  { "name": "4-fall.jpg", "query": "?shot=fall&seed=7", "shows": "the underside of the island lit by planted glow-blooms while a fall costs a heart" }
+  { "name": "1-cover.jpg", "query": "?shot=cover&seed=7", "shows": "the garden in full bloom, a grown pergola, and four seeds at four growth stages with the blocks they become" },
+  { "name": "2-title.jpg", "query": "?shot=start&seed=7", "shows": "the title screen over the floating island" },
+  { "name": "3-play.jpg", "query": "?shot=play&seed=7", "shows": "four seed kinds at different growth stages on the lawn, the HUD goal, and the ghost block each seed grows into" },
+  { "name": "4-fall.jpg", "query": "?shot=fall&seed=7", "shows": "the underside of the island lit by planted glow-blooms while one heart is left" }
 ]

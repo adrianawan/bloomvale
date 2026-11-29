@@ -2,7 +2,7 @@
 // seeds actually sown, blocks actually grown, hearts actually spent — and leaves the frame
 // still so the capture shows what the code does rather than a mock-up. main.js sets
 // window.__shotReady once the scene has drawn.
-import { AIR, CLOUD, GLOW, LEAVES, STONE, STONEFRUIT, VINE } from './config.js';
+import { AIR, CLOUD, GLOW, LEAVES, STONEFRUIT, VINE } from './config.js';
 import { MODE } from './game.js';
 
 const HOLD = 90000;
@@ -53,33 +53,66 @@ function stageUndersideGlow(game, count) {
 }
 
 /**
- * The pergola in the build shot: two stonefruit posts, a stonefruit-and-stone beam, a vine
- * braid climbing one post, glow-blooms hanging under the beam and cloud steps leading up.
+ * A seed bed in the garden's front corner: cloud, glow, stonefruit and vine seeds side by
+ * side, from a fresh sowing to a braid almost ripe. Each sow stands on whatever grass it
+ * finds, so the bed reads as part of the meadow rather than a plinth.
  */
-function stagePergola(game) {
+function stageSeedBed(game) {
   const g = game.world.garden;
-  const x = Math.round(g.x - 6);
-  const z = Math.round(g.z - 1);
-  const y = g.y;
-
-  for (let i = 0; i < 3; i += 1) {
-    set(game, x, y + i, z, STONEFRUIT);
-    set(game, x + 3, y + i, z, STONEFRUIT);
-  }
-  for (let i = 0; i <= 3; i += 1) set(game, x + i, y + 3, z, STONE);
-
-  // A vine braid climbs the near post, and glow-blooms hang beneath the beam.
-  for (let i = 0; i < 5; i += 1) set(game, x - 1, y + i, z, VINE);
-  set(game, x + 1, y + 2, z, GLOW);
-  set(game, x + 2, y + 2, z, GLOW);
-
-  // Cloud steps float up from the lawn to the beam, one block higher each time.
-  for (let i = 0; i < 2; i += 1) set(game, x + 5, y + i, z + 2, CLOUD);
-  set(game, x + 6, y + 2, z + 3, CLOUD);
-
-  set(game, x + 4, y, z, LEAVES);
-  set(game, x + 4, y + 1, z, LEAVES);
+  const kinds = ['cloud', 'glow', 'stonefruit', 'vine'];
+  const ages = [2, 9, 15, 16.5];
+  kinds.forEach((kind, i) => {
+    const x = Math.round(g.x + 1 + i * 2);
+    const z = Math.round(g.z + 6);
+    const top = game.world.heightAt(x, z);
+    if (top <= 0) return;
+    for (let k = 1; k <= 3; k += 1) set(game, x, top + k, z, AIR);
+    stagePlant(game, kind, x, top + 1, z, ages[i]);
+  });
   refresh(game);
+}
+
+/** A pergola grown from vine braids and stonefruit, framing the open Heartbloom. */
+function stagePergola(game) {
+  const garden = game.world.garden;
+  const cx = Math.round(garden.x);
+  const z = Math.round(garden.z + 5);
+  const y = garden.y;
+
+  // Stonefruit roots each post down into the hillside, however far it has stepped out.
+  const root = (x) => {
+    for (let wy = y - 1; wy > 0; wy -= 1) {
+      if (game.world.isSolid(x, wy, z)) break;
+      set(game, x, wy, z, STONEFRUIT);
+    }
+  };
+
+  // Two braided posts to the garden's left, with a stonefruit beam between them.
+  for (const x of [cx - 9, cx - 1]) {
+    root(x);
+    for (let i = 0; i < 5; i += 1) set(game, x, y + i, z, i < 4 ? VINE : STONEFRUIT);
+  }
+  for (let x = cx - 9; x <= cx - 1; x += 1) set(game, x, y + 5, z, STONEFRUIT);
+  for (const x of [cx - 7, cx - 3]) {
+    set(game, x, y + 4, z, GLOW);
+    set(game, x, y + 3, z - 1, GLOW);
+  }
+
+  // Cloud steps float up at the far end of the beam.
+  for (let i = 0; i < 3; i += 1) {
+    set(game, cx - 11, y + i, z + 1, CLOUD);
+    set(game, cx - 12, y + i, z + 2, CLOUD);
+  }
+
+  set(game, cx - 10, y, z + 1, LEAVES);
+  set(game, cx - 10, y + 1, z + 1, LEAVES);
+  refresh(game);
+}
+
+/** Open every pedestal and the Heartbloom at the centre, then let the garden settle. */
+function stageFullBloom(game) {
+  for (let i = 0; i < game.garden.slots.length; i += 1) stagePedestal(game, i, 99);
+  for (let i = 0; i < 4; i += 1) game.garden.update(0.05, i * 0.7);
 }
 
 /**
@@ -91,86 +124,106 @@ export function stageShot(name, game) {
   game.hud.clearFade();
   game.hud.clearFlash();
 
-  if (name === 'play') {
-    game.mode = MODE.PLAY;
-    game.hud.showPlay();
-    game.run.collected = 2;
-    game.inventory.rare = 2;
-    game.run.hearts = 3;
-    game.run.time = 132;
-    game.player.pos = { x: g.x + 0.5, y: g.y, z: g.z + 5 };
-    game.cameraOverride = {
-      pos: [g.x + 0.5, g.y + 1.35, g.z + 8.4],
-      look: [g.x + 0.5, g.y + 1.0, g.z + 5],
-    };
-
-    // Four seed kinds at four growth stages in one row: a fresh sow, a sprout, a tall
-    // seedling and a vine braid almost ripe. The garden ring sits just behind them.
-    stagePlant(game, 'cloud', Math.round(g.x + 3), g.y, Math.round(g.z + 5), 2);
-    stagePlant(game, 'glow', Math.round(g.x + 1), g.y, Math.round(g.z + 5), 9);
-    stagePlant(game, 'stonefruit', Math.round(g.x - 1), g.y, Math.round(g.z + 5), 14);
-    stagePlant(game, 'vine', Math.round(g.x - 3), g.y, Math.round(g.z + 5), 18.2);
-
-    game.hud.setHearts(3);
-    game.hud.setGoal(2, 0);
-    game.hud.toast('Seeds grow where you sow them — right-click to plant', HOLD);
-    game.hud.hint(game.objective());
-    return;
-  }
-
-  if (name === 'build') {
+  if (name === 'cover') {
+    // The hero frame: a garden brought fully into bloom, a pergola grown from braids and
+    // stonefruit, and a seed bed in the foreground where four seeds stand at four stages.
     game.mode = MODE.PLAY;
     game.hud.showPlay();
     game.run.collected = 6;
     game.inventory.rare = 0;
-    game.run.hearts = 2;
-    game.run.time = 407;
-    game.player.pos = { x: g.x + 2, y: g.y + 3, z: g.z + 1 };
+    game.run.hearts = 3;
+    game.run.time = 447;
+    game.player.pos = { x: g.x + 2, y: g.y, z: g.z + 7 };
     stagePergola(game);
-    stagePedestal(game, 0, 99);
-    stagePedestal(game, 2, 99);
-    stagePedestal(game, 4, 99);
-    game.garden.update(0.05, 1);
+    stageFullBloom(game);
+    stageSeedBed(game);
     game.cameraOverride = {
-      pos: [g.x + 5.5, g.y + 3.5, g.z - 8],
-      look: [g.x - 3, g.y + 1.4, g.z - 0.5],
+      pos: [g.x + 7.5, g.y + 6.5, g.z + 11],
+      look: [g.x + 0.5, g.y + 1.8, g.z + 3],
     };
-    game.hud.setHearts(2);
-    game.hud.setGoal(6, 3);
-    game.hud.toast('A pergola grown from seeds, not stacked', HOLD);
-    game.hud.hint('Cloud blocks drift upward. Stonefruit holds the rest still.');
-    game.hud.prompt('Climb the vine braid with W');
+    game.hud.setHearts(3);
+    game.hud.setGoal(6, 6);
+    game.hud.toast('Every block here was grown from a seed', HOLD);
+    game.hud.hint('Vine braids climb, glow-blooms light, stonefruit holds, cloud drifts — sow a seed and it becomes the block.');
+    game.hud.prompt('Six blooms open the Heartbloom');
+    return;
+  }
+
+  if (name === 'play') {
+    game.mode = MODE.PLAY;
+    game.hud.showPlay();
+    game.run.collected = 3;
+    game.inventory.rare = 2;
+    game.run.hearts = 3;
+    game.run.time = 192;
+
+    // Four seeds at four growth stages, with the block each one becomes lined up behind it:
+    // a transluscent cube swells around the growing sprout until the block itself is left.
+    const kinds = ['cloud', 'glow', 'stonefruit', 'vine'];
+    const ages = [3, 10, 16, 18.6];
+    const rowZ = Math.round(g.z + 5.5);
+    kinds.forEach((kind, i) => {
+      const x = Math.round(g.x - 3 + i * 2);
+      const top = game.world.heightAt(x, rowZ);
+      if (top <= 0) return;
+      for (let k = 1; k <= 3; k += 1) set(game, x, top + k, rowZ, AIR);
+      stagePlant(game, kind, x, top + 1, rowZ, ages[i]);
+    });
+
+    // The block each seed becomes, one row behind it, rooted on the lawn.
+    const backZ = Math.round(g.z + 3);
+    const grown = [CLOUD, GLOW, STONEFRUIT];
+    grown.forEach((id, i) => {
+      const x = Math.round(g.x - 3 + i * 2);
+      const top = game.world.heightAt(x, backZ) + 1;
+      set(game, x, top, backZ, id);
+    });
+    refresh(game);
+
+    game.player.pos = { x: g.x + 0.5, y: g.y, z: g.z + 10 };
+    game.cameraOverride = {
+      pos: [g.x + 3, g.y + 6, g.z + 9.8],
+      look: [g.x + 0.5, g.y + 1.2, g.z + 5.2],
+    };
+
+    game.hud.setHearts(3);
+    game.hud.setGoal(3, 1);
+    game.hud.toast('Sow a seed — it sprouts, then becomes the block you build with', HOLD);
+    game.hud.hint('The ghost cube is the block a seed is growing into. Vine seeds braid upward; glow seeds light the dark.');
+    game.hud.prompt('Right-click to sow in the aimed cell');
     return;
   }
 
   if (name === 'fall') {
     game.mode = MODE.PLAY;
     game.hud.showPlay();
-    game.run.collected = 3;
-    game.inventory.rare = 3;
-    game.run.hearts = 2;
-    game.run.falls = 1;
-    game.run.time = 274;
-    stageUndersideGlow(game, 14);
+    game.run.collected = 4;
+    game.inventory.rare = 4;
+    game.run.hearts = 1;
+    game.run.falls = 2;
+    game.run.time = 316;
+    stageUndersideGlow(game, 22);
     game.player.pos = { x: g.x + 10, y: -4, z: g.z + 12 };
     game.player.vel.y = 0;
     game.cameraOverride = {
-      pos: [g.x + 21, -11, g.z + 20],
+      pos: [g.x + 24, -7, g.z + 23],
       look: [g.x + 1, 16, g.z + 1],
     };
-    game.hud.setHearts(2, true);
-    game.hud.setGoal(3, 0);
+    game.hud.setHearts(1, true);
+    game.hud.setGoal(4, 2);
     game.hud.clearFlash();
-    game.hud.toast('You fell into the clouds — 2 hearts left', HOLD);
-    game.hud.hint('Fall off the island and you lose a heart. Three falls ends the run.');
+    game.hud.toast('Last heart! One more fall ends the run', HOLD);
+    game.hud.hint('Fall off the island and you lose a heart. Three falls end the run — R restarts.');
     return;
   }
 
-  // start: the title over a wide view of the island.
+  // start: the title over a shelf grown out past the rim, its seed bed and glow-lit underside.
+  stagePergola(game);
+  stageFullBloom(game);
   game.mode = MODE.TITLE;
   game.cameraOverride = {
-    pos: [g.x + 30, g.y + 7, g.z + 36],
-    look: [g.x - 7, g.y - 4, g.z],
+    pos: [g.x + 30, g.y + 9, g.z + 36],
+    look: [g.x - 7, g.y - 3, g.z + 2],
   };
   game.hud.showTitle(game.best);
 }

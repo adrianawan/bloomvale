@@ -22,9 +22,11 @@ export class SeedField {
     this.drifting = new Map();
 
     this.geometry = {
-      stem: new THREE.CylinderGeometry(0.07, 0.11, 1, 5),
-      bud: new THREE.IcosahedronGeometry(0.24, 0),
+      stem: new THREE.CylinderGeometry(0.09, 0.13, 1, 6),
+      bud: new THREE.IcosahedronGeometry(0.2, 0),
       leaf: new THREE.IcosahedronGeometry(0.12, 0),
+      ghost: new THREE.EdgesGeometry(new THREE.BoxGeometry(0.94, 0.94, 0.94)),
+      ghostBox: new THREE.BoxGeometry(0.92, 0.92, 0.92),
     };
     this.material = {
       stem: new THREE.MeshBasicMaterial({ color: '#6fae5e' }),
@@ -67,10 +69,30 @@ export class SeedField {
     const bud = new THREE.Mesh(this.geometry.bud, this.budMaterial[type]);
     bud.position.y = 0.3;
     bud.scale.setScalar(0.55);
-    const leaf = new THREE.Mesh(this.geometry.leaf, this.material.leaf);
-    leaf.position.set(0.16, 0.2, 0);
-    leaf.scale.set(1, 0.45, 1.4);
-    group.add(stem, bud, leaf);
+    const leaves = [];
+    for (let i = 0; i < 3; i += 1) {
+      const leaf = new THREE.Mesh(this.geometry.leaf, this.material.leaf);
+      leaf.scale.set(1, 0.42, 1.5);
+      leaves.push(leaf);
+      group.add(leaf);
+    }
+    // A faint cage the exact size of the finished block: the seed grows into that cube.
+    const ghostBox = new THREE.Mesh(this.geometry.ghostBox, new THREE.MeshBasicMaterial({
+      color: SEEDS[type].color,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    }));
+    ghostBox.position.y = 0.5;
+    const ghost = new THREE.LineSegments(this.geometry.ghost, new THREE.LineBasicMaterial({
+      color: SEEDS[type].color,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    }));
+    ghost.position.y = 0.5;
+    ghost.scale.setScalar(1.012);
+    group.add(stem, bud, ...leaves, ghostBox, ghost);
     this.view.scene.add(group);
 
     const plant = {
@@ -84,7 +106,9 @@ export class SeedField {
       group,
       stem,
       bud,
-      leaf,
+      leaves,
+      ghost,
+      ghostBox,
       sway: Math.random() * 0.24,
     };
     this.plants.push(plant);
@@ -114,10 +138,16 @@ export class SeedField {
 
       plant.stem.scale.y = height;
       plant.stem.position.y = height / 2;
-      plant.bud.position.y = height + 0.06;
-      plant.bud.scale.setScalar(0.5 + stage * 0.45 + Math.sin(plant.age * 2.4 + plant.sway * 9) * 0.04);
-      plant.leaf.position.y = height * 0.62;
-      plant.leaf.rotation.z = Math.sin(plant.age * 1.7 + plant.sway) * 0.25;
+      plant.bud.position.y = height + 0.02;
+      plant.bud.scale.setScalar(0.42 + stage * 0.18 + Math.sin(plant.age * 2.4 + plant.sway * 9) * 0.03);
+      plant.leaves.forEach((leaf, i) => {
+        const turn = plant.sway * 5 + i * 2.1 + plant.age * 0.35;
+        leaf.position.set(Math.cos(turn) * 0.14, height * (0.45 + i * 0.16), Math.sin(turn) * 0.14);
+        leaf.rotation.set(0, -turn, Math.sin(plant.age * 1.7 + i) * 0.3);
+      });
+      // The cube sharpens as the seed ripens, so you can see the block coming.
+      plant.ghostBox.material.opacity = progress * progress * 0.2;
+      plant.ghost.material.opacity = Math.min(0.9, progress * progress * 1.3);
       plant.group.rotation.y = plant.sway * 0.6;
 
       // A visible pulse at every stage: the player should be able to see it happen.

@@ -1,20 +1,20 @@
 // Meshing. One slab of the voxel grid in, one three.js geometry out: a quad for every face that
 // touches open air, each corner darkened by its solid neighbours (baked ambient occlusion) and
 // each face lit by the sky above plus any glow-bloom within reach. No textures are loaded.
-import { AIR, BLOCKS, VINE, WATER, WORLD } from './config.js';
+import { AIR, BLOCKS, GRASS, VINE, WATER, WORLD } from './config.js';
 import { jitter3 } from './random.js';
 
 /** The six face directions, with their corner rings wound counter-clockwise from outside. */
 const FACES = [
-  { normal: [1, 0, 0], shade: 0.8, corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]] },
-  { normal: [-1, 0, 0], shade: 0.72, corners: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]] },
-  { normal: [0, 1, 0], shade: 1, corners: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]] },
-  { normal: [0, -1, 0], shade: 0.5, corners: [[0, 0, 1], [0, 0, 0], [1, 0, 0], [1, 0, 1]] },
-  { normal: [0, 0, 1], shade: 0.88, corners: [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]] },
-  { normal: [0, 0, -1], shade: 0.66, corners: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] },
+  { normal: [1, 0, 0], shade: 0.86, tint: [1.02, 0.98, 0.92], corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]] },
+  { normal: [-1, 0, 0], shade: 0.7, tint: [0.9, 0.94, 1.02], corners: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]] },
+  { normal: [0, 1, 0], shade: 1.04, tint: [1.04, 1, 0.93], corners: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]] },
+  { normal: [0, -1, 0], shade: 0.46, tint: [0.84, 0.87, 0.96], corners: [[0, 0, 1], [0, 0, 0], [1, 0, 0], [1, 0, 1]] },
+  { normal: [0, 0, 1], shade: 0.92, tint: [1, 0.99, 0.95], corners: [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]] },
+  { normal: [0, 0, -1], shade: 0.64, tint: [0.9, 0.93, 1.02], corners: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] },
 ];
 
-const AO_STEPS = [1, 0.87, 0.75, 0.62];
+const AO_STEPS = [1, 0.82, 0.66, 0.52];
 const TRIANGLE_ORDER = [0, 1, 2, 0, 2, 3];
 
 /** The three solid neighbours that meet at one corner, on the outside of the face. */
@@ -73,7 +73,10 @@ export function buildChunkGeometry(world, chunkX, chunkZ) {
         const id = world.data[(y * world.sz + z) * world.sx + x];
         if (id === AIR || id === WATER) continue;
         const def = BLOCKS[id];
-        const tint = 1 + jitter3(x, y, z) * 0.05;
+        // Fine jitter keeps every block a touch different; a wider, slower meadow tone
+        // makes the turf read as pasture rather than one flat green sheet.
+        const patch = id === GRASS ? 1 + jitter3(x >> 2, 7, z >> 2) * 0.13 : 1;
+        const tint = (1 + jitter3(x, y, z) * 0.05) * patch;
         // A vine-braid is a climbing stalk, not a wall, so it meshes as a slim post with
         // every face showing instead of a full cube.
 
@@ -93,6 +96,7 @@ export function buildChunkGeometry(world, chunkX, chunkZ) {
           const light = lightAt(braid ? x : nx, braid ? y : ny, braid ? z : nz);
           const base = face.normal[1] > 0 ? def.top : face.normal[1] < 0 ? def.bottom : def.side;
           const shade = face.shade * tint * light;
+          const [warmR, warmG, warmB] = face.tint;
           const ring = face.corners;
 
           const ao = [1, 1, 1, 1];
@@ -116,7 +120,7 @@ export function buildChunkGeometry(world, chunkX, chunkZ) {
             // A vine braid alternates block by block, so a grown column reads as a weave.
             const weave = braid && (x + y + z) % 2 !== 0 ? 0.72 : 1;
             const amount = shade * ao[k] * weave;
-            colors.push(base[0] * amount, base[1] * amount, base[2] * amount);
+            colors.push(base[0] * amount * warmR, base[1] * amount * warmG, base[2] * amount * warmB);
           }
         }
       }

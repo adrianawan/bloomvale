@@ -25,7 +25,11 @@
   /* ---------- in-game HUD ---------- */
   #hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 240ms ease; }
   #hud.on { opacity: 1; }
-  .hearts { position: absolute; top: 18px; left: 22px; display: flex; gap: 7px; font-size: 30px; line-height: 1; }
+  .hearts {
+    position: absolute; top: 16px; left: 20px; display: flex; gap: 6px; font-size: 32px; line-height: 1;
+    padding: 8px 14px; border-radius: 16px; background: rgba(10, 22, 34, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(4px);
+  }
   .heart {
     color: #ff6f91;
     text-shadow: 0 0 10px rgba(255, 111, 145, 0.7), 0 2px 0 rgba(0, 0, 0, 0.35);
@@ -39,13 +43,19 @@
     100% { transform: scale(0.82); }
   }
 
-  .goal { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); text-align: center; }
-  .goal-title { font-size: 13px; letter-spacing: 0.28em; text-transform: uppercase; opacity: 0.75; }
-  .goal-count { font-size: 17px; font-weight: 700; margin-top: 2px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+  .goal {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%); text-align: center;
+    min-width: 340px; padding: 9px 22px 12px; border-radius: 18px;
+    background: linear-gradient(180deg, rgba(12, 30, 44, 0.72), rgba(9, 22, 34, 0.62));
+    border: 1px solid rgba(255, 255, 255, 0.16); backdrop-filter: blur(5px);
+    box-shadow: 0 8px 24px rgba(6, 16, 26, 0.28);
+  }
+  .goal-title { font-size: 12px; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: #c9ecd2; }
+  .goal-count { font-size: 19px; font-weight: 700; margin-top: 3px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
   .goal-count b { color: var(--bloom); }
-  .pips { display: flex; gap: 6px; justify-content: center; margin-top: 6px; }
+  .pips { display: flex; gap: 7px; justify-content: center; margin-top: 7px; }
   .pip {
-    width: 13px; height: 13px; border-radius: 50%;
+    width: 14px; height: 14px; border-radius: 50%;
     background: rgba(255, 255, 255, 0.14);
     border: 1px solid rgba(255, 255, 255, 0.3);
     transition: background 260ms ease, box-shadow 260ms ease;
@@ -53,7 +63,12 @@
   .pip.picked { background: var(--bloom); box-shadow: 0 0 10px rgba(255, 158, 196, 0.9); }
   .pip.bloomed { background: var(--gold); border-color: #ffe9a8; box-shadow: 0 0 12px rgba(255, 215, 106, 0.95); }
 
-  .clock { position: absolute; top: 20px; right: 24px; font-size: 15px; font-variant-numeric: tabular-nums; opacity: 0.8; }
+  .clock {
+    position: absolute; top: 18px; right: 22px; font-size: 16px; font-weight: 600;
+    font-variant-numeric: tabular-nums; padding: 8px 14px; border-radius: 14px;
+    background: rgba(10, 22, 34, 0.55); border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(4px); opacity: 0.92;
+  }
 
   #crosshair { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%); }
   #crosshair::before, #crosshair::after {
@@ -64,10 +79,11 @@
   #crosshair::after { top: 8px; left: 0; height: 2px; width: 18px; }
 
   #toast {
-    position: absolute; left: 50%; top: 112px; transform: translate(-50%, -8px);
-    padding: 9px 20px; border-radius: 999px; background: var(--glass);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    font-size: 15px; font-weight: 600; letter-spacing: 0.02em;
+    position: absolute; left: 50%; top: 128px; transform: translate(-50%, -8px);
+    padding: 10px 22px; border-radius: 999px; background: var(--glass);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    font-size: 16px; font-weight: 600; letter-spacing: 0.02em;
+    box-shadow: 0 8px 22px rgba(6, 16, 26, 0.3);
     opacity: 0; transition: opacity 200ms ease, transform 200ms ease;
     white-space: nowrap;
   }
@@ -83,9 +99,10 @@
   #prompt.show { opacity: 1; }
 
   #hint {
-    position: absolute; left: 22px; bottom: 108px; max-width: 300px;
-    font-size: 13px; line-height: 1.5; opacity: 0.85;
-    border-left: 3px solid var(--leaf); padding-left: 10px;
+    position: absolute; left: 22px; bottom: 110px; max-width: 322px;
+    font-size: 13.5px; line-height: 1.55;
+    border-left: 3px solid var(--leaf); border-radius: 0 12px 12px 0;
+    padding: 10px 14px; background: rgba(10, 22, 34, 0.62);
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   }
 

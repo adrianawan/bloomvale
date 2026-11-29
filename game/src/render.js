@@ -29,9 +29,9 @@ function addSky(scene) {
   const radius = 280;
   const geometry = new THREE.SphereGeometry(radius, 30, 20);
   const position = geometry.getAttribute('position');
-  const zenith = new THREE.Color('#2375cc');
-  const horizon = new THREE.Color('#ffc78d');
-  const below = new THREE.Color('#74b3dc');
+  const zenith = new THREE.Color('#2c86e2');
+  const horizon = new THREE.Color('#ffc086');
+  const below = new THREE.Color('#67b2e0');
   const mixed = new THREE.Color();
   const colors = [];
   for (let i = 0; i < position.count; i += 1) {
@@ -115,18 +115,52 @@ function addFarIslets(scene) {
   return group;
 }
 
+/** Pollen motes drifting over the vale: a little life in every still frame. */
+function addPollen(scene) {
+  const random = createRandom(9182);
+  const count = 260;
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const tints = [[1, 0.95, 0.66], [1, 0.8, 0.9], [0.8, 1, 0.72]];
+  for (let i = 0; i < count; i += 1) {
+    const angle = random() * Math.PI * 2;
+    const radius = 5 + random() * 38;
+    positions[i * 3] = 32 + Math.cos(angle) * radius;
+    positions[i * 3 + 1] = 16 + random() * 24;
+    positions[i * 3 + 2] = 32 + Math.sin(angle) * radius;
+    const tint = tints[Math.floor(random() * tints.length)];
+    colors[i * 3] = tint[0];
+    colors[i * 3 + 1] = tint[1];
+    colors[i * 3 + 2] = tint[2];
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const motes = new THREE.Points(geometry, new THREE.PointsMaterial({
+    size: 0.14,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.82,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  }));
+  motes.frustumCulled = false;
+  scene.add(motes);
+  return motes;
+}
+
 /** Little flowers and grass tufts over the meadow, merged into one geometry. */
 function buildFlora(world) {
   const positions = [];
   const colors = [];
   const petals = [
-    [1.0, 0.72, 0.82], [1.0, 0.94, 0.62], [0.93, 0.82, 1.0], [1.0, 0.86, 0.7], [0.96, 0.98, 1.0],
+    [1.0, 0.55, 0.72], [1.0, 0.82, 0.35], [0.85, 0.62, 1.0], [1.0, 0.66, 0.52],
   ];
-  const stem = [0.32, 0.52, 0.28];
+  const stem = [0.3, 0.48, 0.26];
   const random = createRandom(world.seed * 17 + 3);
   let placed = 0;
 
-  for (let attempt = 0; attempt < 5000 && placed < 460; attempt += 1) {
+  for (let attempt = 0; attempt < 5000 && placed < 340; attempt += 1) {
     const x = 1 + Math.floor(random() * (world.sx - 2));
     const z = 1 + Math.floor(random() * (world.sz - 2));
     const y = world.top[z * world.sx + x];
@@ -136,10 +170,10 @@ function buildFlora(world) {
     const px = x + 0.5 + (random() - 0.5) * 0.7;
     const pz = z + 0.5 + (random() - 0.5) * 0.7;
     const py = y + 1;
-    const tall = 0.22 + random() * 0.3;
-    const flower = random() < 0.5;
+    const tall = 0.18 + random() * 0.22;
+    const flower = random() < 0.42;
     const petal = petals[Math.floor(random() * petals.length)];
-    const width = 0.09 + random() * 0.07;
+    const width = 0.07 + random() * 0.05;
 
     // Two crossed blades, so a tuft reads from any angle.
     for (let cross = 0; cross < 2; cross += 1) {
@@ -262,6 +296,7 @@ export class View {
     addSky(this.scene);
     this.clouds = addClouds(this.scene);
     this.islets = addFarIslets(this.scene);
+    this.pollen = addPollen(this.scene);
     this.particles = new Particles(this.scene);
 
     this.chunkMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -386,6 +421,9 @@ export class View {
     for (const puff of this.clouds.children) {
       puff.position.y += Math.sin(this.time * 0.2 + puff.userData.bob) * 0.002;
     }
+    // The pollen turns slowly, so the meadow feels alive even when nothing is happening.
+    this.pollen.rotation.y = this.time * 0.012;
+    this.pollen.position.y = Math.sin(this.time * 0.4) * 0.5;
     // Glow-blooms breathe a little, so the light they cast feels alive.
     this.chunkMaterial.color.setScalar(1 + Math.sin(this.time * 2.1) * 0.015);
   }
