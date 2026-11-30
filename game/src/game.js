@@ -11,8 +11,8 @@ import { Garden } from './garden.js';
 import { Hud } from './hud.js';
 import { Sound } from './audio.js';
 import {
-  AIR, CLOUD, CRYSTAL, DIRT, GARDEN_SLOTS, GLOW, GRASS, HEARTS, LEAVES, POD, SEEDS, SEED_TYPES,
-  STONE, STONEFRUIT, VINE, WOOD,
+  AIR, BLOCKS, CLOUD, CRYSTAL, DIRT, GARDEN_SLOTS, GLOW, GRASS, HEARTS, LEAVES, POD, SEEDS,
+  SEED_GROW_SECONDS, SEED_MASTERY, SEED_TYPES, STONE, STONEFRUIT, VINE, WOOD,
 } from './config.js';
 
 export const MODE = {
@@ -74,10 +74,13 @@ export class Game {
     this.view = new View(canvas, this.world);
     this.player = new Player(this.world);
     this.player.reset(this.world);
-    this.seeds = new SeedField(this.world, this.view, this.sound, this.view.particles);
+    this.seeds = new SeedField(
+      this.world, this.view, this.sound, this.view.particles,
+      (type, x, y, z) => this.seedGrown(type, x, y, z),
+    );
     this.garden = new Garden(this.world, this.view, this.sound, this.view.particles);
 
-    this.run = { time: 0, hearts: HEARTS, falls: 0, collected: 0, shake: 0, step: 0, winTimer: 0 };
+    this.run = this.freshRun();
     this.digTimer = 0;
     this.placeTimer = 0;
     this.orbit = 0;
@@ -90,6 +93,7 @@ export class Game {
     this.hud.setHotbar(this.inventory);
     this.hud.setHearts(HEARTS);
     this.hud.setGoal(0, 0);
+    this.hud.setJournal(this.run.grown, this.run.mastered, this.run.found, this.world.landmarks.length);
     if (this.mode === MODE.PLAY) this.hud.showPlay();
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -110,13 +114,21 @@ export class Game {
     this.view.resize(window.innerWidth, window.innerHeight);
   }
 
+  /** A clean run state. Grown and mastered are keyed by seed type, found by landmark name. */
+  freshRun() {
+    return {
+      time: 0, hearts: HEARTS, falls: 0, collected: 0, shake: 0, step: 0, winTimer: 0,
+      sown: 0, grown: {}, mastered: {}, found: {},
+    };
+  }
+
   start() {
     if (this.mode !== MODE.TITLE) return;
     this.sound.start();
     this.mode = MODE.PLAY;
     this.hud.showPlay();
     this.hud.clearFade();
-    this.hud.toast('Find six rare seeds — break the pink pods', 3600);
+    this.hud.toast('Right-click the lawn to sow a seed — it grows into the block you build with', 5600);
     this.input.requestLock();
   }
 
@@ -144,7 +156,7 @@ export class Game {
     this.garden.reset(this.world);
     this.inventory.reset();
 
-    Object.assign(this.run, { time: 0, hearts: HEARTS, falls: 0, collected: 0, shake: 0, step: 0, winTimer: 0 });
+    Object.assign(this.run, this.freshRun());
     this.digTimer = 0;
     this.placeTimer = 0;
     this.wasLocked = false;
@@ -154,6 +166,7 @@ export class Game {
     this.hud.last.goal = '';
     this.hud.setHearts(HEARTS);
     this.hud.setGoal(0, 0);
+    this.hud.setJournal(this.run.grown, this.run.mastered, this.run.found, this.world.landmarks.length);
     this.hud.setHotbar(this.inventory);
     this.hud.clearFlash();
 
@@ -161,7 +174,7 @@ export class Game {
     if (mode === MODE.PLAY) {
       this.hud.showPlay();
       this.hud.fadeIn();
-      this.hud.toast('Find six rare seeds — break the pink pods', 3600);
+      this.hud.toast('Right-click the lawn to sow a seed — it grows into the block you build with', 5600);
       this.input.requestLock();
     } else {
       this.hud.showTitle(this.best);
@@ -172,7 +185,9 @@ export class Game {
   gameOver() {
     this.mode = MODE.END;
     this.input.releaseLock();
-    this.hud.showGameOver(this.run.collected, this.garden.bloomedCount());
+    this.hud.showGameOver(
+      this.run.collected, this.garden.bloomedCount(), this.grownTotal(), this.run.found,
+    );
   }
 
   win() {
@@ -183,7 +198,7 @@ export class Game {
       try { window.localStorage.setItem('bloomvale-best', String(this.best)); } catch { /* private mode */ }
     }
     this.input.releaseLock();
-    this.hud.showWin(this.run.time, this.run.falls);
+    this.hud.showWin(this.run.time, this.run.falls, this.grownTotal(), this.run.found);
   }
 
   collectRare(x, y, z) {
@@ -204,6 +219,51 @@ export class Game {
 
   commonSeed() {
     return SEED_TYPES[Math.floor(Math.random() * SEED_TYPES.length)];
+  }
+
+  grownTotal() {
+    return Object.values(this.run.grown).reduce((sum, n) => sum + n, 0);
+  }
+
+  /**
+   * A seed has ripened into its block. This is the twist's scoreboard: the journal fills,
+   * and growing three of a kind pays back a rare seed for the garden ring.
+   */
+  seedGrown(type, x, y, z) {
+    const grown = this.run.grown;
+    grown[type] = (grown[type] ?? 0) + 1;
+    this.view.particles.burst(x + 0.5, y + 1.2, z + 0.5, '#fff2c0', 14, 2.2, 2.8);
+
+    if (grown[type] === SEED_MASTERY && !this.run.mastered[type]) {
+      this.run.mastered[type] = true;
+      this.inventory.rare += 1;
+      this.run.collected = Math.min(GARDEN_SLOTS, this.run.collected + 1);
+      this.sound.mastery();
+      this.hud.flash(0.16);
+      this.hud.toast(`Seed journal complete: ${SEEDS[type].name} — +1 rare seed!`, 3800);
+      this.hud.setGoal(this.run.collected, this.garden.bloomedCount());
+      this.view.particles.burst(x + 0.5, y + 1.4, z + 0.5, SEEDS[type].color, 34, 3.2, 4);
+    } else if (grown[type] < SEED_MASTERY) {
+      this.hud.toast(
+        `${SEEDS[type].name} became ${BLOCKS[SEEDS[type].grows].name} — ${grown[type]} / ${SEED_MASTERY} grown`,
+        2100,
+      );
+    }
+    this.hud.setJournal(this.run.grown, this.run.mastered, this.run.found, this.world.landmarks.length);
+  }
+
+  /** Discovering a named place is the exploration beat: a toast and a line in the journal. */
+  checkLandmarks() {
+    const pos = this.player.pos;
+    for (const place of this.world.landmarks) {
+      if (this.run.found[place.name]) continue;
+      if (Math.hypot(place.x + 0.5 - pos.x, place.z + 0.5 - pos.z) > 6.5) continue;
+      if (Math.abs(place.y - pos.y) > 8) continue;
+      this.run.found[place.name] = true;
+      this.sound.discover();
+      this.hud.toast(`Discovered: ${place.name}`, 2400);
+      this.hud.setJournal(this.run.grown, this.run.mastered, this.run.found, this.world.landmarks.length);
+    }
   }
 
   /** Break the aimed block and hand out whatever it gives. */
@@ -258,11 +318,16 @@ export class Game {
       }
       this.inventory.take(item.id);
       this.seeds.plant(item.seed, cell.x, cell.y, cell.z);
+      this.run.sown += 1;
       this.sound.plant();
       this.view.particles.burst(
         cell.x + 0.5, cell.y + 0.3, cell.z + 0.5, SEEDS[item.seed].color, 10, 1.4, 1.8,
       );
-      this.hud.toast(`${item.name} sown — it grows into a block in 20s`, 2000);
+      if (this.run.sown === 1) {
+        this.hud.toast(`Sown! The ghost cage is the ${BLOCKS[SEEDS[item.seed].grows].name} it becomes`, 3200);
+      } else {
+        this.hud.toast(`${item.name} sown — it becomes ${BLOCKS[SEEDS[item.seed].grows].name} in ${SEED_GROW_SECONDS}s`, 2200);
+      }
     } else {
       if (this.inventory.count(item.id) <= 0) {
         this.hud.toast(`No ${item.name} left — break some blocks`, 1800);
@@ -363,6 +428,17 @@ export class Game {
       return;
     }
 
+    // A staged screenshot scene keeps its framing and its HUD frozen: the world still moves
+    // (sprouts grow, petals breathe) but no fall or win may paint a card over the shot.
+    if (this.staged && this.cameraOverride && this.mode === MODE.PLAY) {
+      this.seeds.update(dt);
+      this.garden.update(dt, this.view.time);
+      this.placeCamera(dt);
+      this.view.setAim(null);
+      this.view.update(dt);
+      return;
+    }
+
     if (this.mode === MODE.PLAY) {
       this.run.time += dt;
 
@@ -376,6 +452,7 @@ export class Game {
 
       this.seeds.update(dt);
       this.garden.update(dt, this.view.time);
+      this.checkLandmarks();
       if (this.garden.complete && this.mode === MODE.PLAY) {
         this.run.winTimer += dt;
         if (this.run.winTimer > 1.6) this.win();
@@ -402,6 +479,7 @@ export class Game {
       this.hud.setGoal(this.run.collected, this.garden.bloomedCount());
       this.hud.setClock(this.run.time);
       this.hud.setHotbar(this.inventory);
+      this.hud.setJournal(this.run.grown, this.run.mastered, this.run.found, this.world.landmarks.length);
       this.hud.prompt(this.contextPrompt());
       this.hud.hint(this.objective());
     } else if (this.mode === MODE.PAUSED) {
@@ -437,6 +515,9 @@ export class Game {
   /** The line under the crosshair, when the aim or the place deserves one. */
   contextPrompt() {
     if (this.lastTarget?.id === POD) return 'Break the pod — a rare seed is inside';
+    if (this.inventory.item().seed && this.grownTotal() === 0 && this.lastTarget) {
+      return 'Right-click to sow — this seed becomes a block';
+    }
     if (this.inventory.rare > 0 && this.garden.nearestSlot(this.player.pos) >= 0) {
       const index = this.garden.nearestSlot(this.player.pos);
       if (!this.garden.slots[index].planted) return 'Press E to plant a rare seed';
@@ -446,8 +527,15 @@ export class Game {
 
   objective() {
     if (this.garden.bloomedCount() >= GARDEN_SLOTS) return 'The Heartbloom opens…';
+    const grown = this.grownTotal();
+    if (grown === 0) {
+      return 'Aim at the lawn and right-click to sow a seed. Watch it sprout — it becomes the block you build with.';
+    }
+    if (grown < 3) {
+      return `Each seed becomes a real block. Grow ${SEED_MASTERY} of one kind to fill its journal page and earn a bonus rare seed.`;
+    }
     if (this.run.collected < GARDEN_SLOTS) {
-      return 'Six rare seed pods hide in the vale: a hollow tree, a pit by the lawn, the pond floor, a hilltop obelisk, a boulder and a rim ledge. Break pink pods to take them.';
+      return 'Six rare seed pods hide in the vale: a hollow tree, a pit by the lawn, the pond floor, a hilltop obelisk, a boulder and a rim ledge.';
     }
     return 'Walk up to a garden pedestal and press E to plant a rare seed. Six blooms open the Heartbloom.';
   }

@@ -1,9 +1,11 @@
 // The HUD and the full-screen cards: hearts, the rare-seed goal pips, the eight-slot hotbar, the
 // contextual prompt, toasts, the clock, and the title, pause, win and game-over panels. The HUD
 // only reads game state and draws it; it never changes the game.
-import { GARDEN_SLOTS, HEARTS, HOTBAR } from './config.js';
+import { BLOCKS, GARDEN_SLOTS, HEARTS, HOTBAR, SEEDS, SEED_MASTERY, SEED_TYPES } from './config.js';
 
 const SCREENS = ['title', 'gameover', 'win', 'paused'];
+
+const titleCase = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function clock(seconds) {
   const total = Math.max(0, Math.floor(seconds));
@@ -27,16 +29,22 @@ export class Hud {
     this.bestLine = document.getElementById('best-line');
     this.overStat = document.getElementById('over-stat');
     this.winStat = document.getElementById('win-stat');
+    this.journalRowsEl = document.getElementById('journal-rows');
+    this.journalCountEl = document.getElementById('journal-count');
+    this.journalPlacesEl = document.getElementById('journal-places');
 
     this.screens = {};
     for (const id of SCREENS) this.screens[id] = document.getElementById(id);
 
     this.toastTimer = 0;
-    this.last = { goal: '', clock: '', hearts: -1, selected: -1, counts: '', prompt: '' };
+    this.last = {
+      goal: '', clock: '', hearts: -1, selected: -1, counts: '', prompt: '', journal: '',
+    };
 
     this.buildHearts();
     this.buildPips();
     this.buildHotbar();
+    this.buildJournal();
   }
 
   buildHearts() {
@@ -60,6 +68,59 @@ export class Hud {
       this.pipsEl.appendChild(pip);
       this.pipEls.push(pip);
     }
+  }
+
+  /** Four seed pages, each a three-pip growth track: the twist has a visible scoreboard. */
+  buildJournal() {
+    this.journalRowsEl.replaceChildren();
+    this.journalRows = SEED_TYPES.map((type) => {
+      const row = document.createElement('div');
+      row.className = 'jrow';
+
+      const dot = document.createElement('span');
+      dot.className = 'jdot';
+      dot.style.background = SEEDS[type].color;
+
+      const text = document.createElement('span');
+      text.className = 'jtext';
+      const name = document.createElement('b');
+      name.textContent = SEEDS[type].name.replace(' seed', '');
+      const grows = document.createElement('span');
+      grows.textContent = ` → ${titleCase(BLOCKS[SEEDS[type].grows].name)}`;
+      text.append(name, grows);
+
+      const track = document.createElement('span');
+      track.className = 'jpips';
+      const pips = [];
+      for (let i = 0; i < SEED_MASTERY; i += 1) {
+        const pip = document.createElement('i');
+        track.appendChild(pip);
+        pips.push(pip);
+      }
+
+      row.append(dot, text, track);
+      this.journalRowsEl.appendChild(row);
+      return { row, pips, type };
+    });
+  }
+
+  /** Update the journal only when something actually grew, was mastered or was discovered. */
+  setJournal(grown, mastered, found, placesTotal) {
+    const key = JSON.stringify([grown, mastered, found, placesTotal]);
+    if (this.last.journal === key) return;
+    this.last.journal = key;
+
+    let complete = 0;
+    for (const { row, pips, type } of this.journalRows) {
+      const n = grown[type] ?? 0;
+      const done = Boolean(mastered[type]) || n >= SEED_MASTERY;
+      if (done) complete += 1;
+      row.classList.toggle('done', done);
+      pips.forEach((pip, i) => pip.classList.toggle('on', i < n));
+    }
+    this.journalCountEl.textContent = `${complete} / ${SEED_TYPES.length} pages`;
+    const places = Object.keys(found ?? {}).length;
+    this.journalPlacesEl.textContent = `Places found ${places} / ${placesTotal ?? 7}`;
   }
 
   buildHotbar() {
@@ -173,15 +234,17 @@ export class Hud {
     this.screen('paused');
   }
 
-  showGameOver(collected, bloomed) {
-    this.overStat.innerHTML = `Gathered <b>${collected}</b> of ${GARDEN_SLOTS} rare seeds · <b>${bloomed}</b> blooms grown`;
+  showGameOver(collected, bloomed, grown = 0, found = {}) {
+    this.overStat.innerHTML = `Gathered <b>${collected}</b> of ${GARDEN_SLOTS} rare seeds · <b>${bloomed}</b> blooms · <b>${grown}</b> blocks grown`;
+    this.overNote = document.querySelector('#gameover .over-note');
+    if (this.overNote) this.overNote.textContent = `The vale still holds ${Object.keys(found).length} of 7 places you found. A gardener's work stays planted — grow again.`;
     this.screen('gameover');
     this.setVisible(false);
     this.prompt('');
   }
 
-  showWin(seconds, falls) {
-    this.winStat.innerHTML = `Bloomed in <b>${clock(seconds)}</b> · fell ${falls} time${falls === 1 ? '' : 's'}`;
+  showWin(seconds, falls, grown = 0, found = {}) {
+    this.winStat.innerHTML = `Bloomed in <b>${clock(seconds)}</b> · fell ${falls} time${falls === 1 ? '' : 's'} · <b>${grown}</b> blocks grown · ${Object.keys(found).length} places found`;
     this.screen('win');
     this.setVisible(false);
     this.prompt('');

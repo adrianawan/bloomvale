@@ -13,11 +13,12 @@ const DRIFT_SECONDS = 3.6;
 const DRIFT_LIMIT = 9;
 
 export class SeedField {
-  constructor(world, view, sound, particles) {
+  constructor(world, view, sound, particles, onGrow = null) {
     this.world = world;
     this.view = view;
     this.sound = sound;
     this.particles = particles;
+    this.onGrow = onGrow;
     this.plants = [];
     this.drifting = new Map();
 
@@ -198,6 +199,7 @@ export class SeedField {
     this.particles.burst(
       plant.x + 0.5, plant.y + 1, plant.z + 0.5, SEEDS[plant.type].color, 16, 2.2, 2.6,
     );
+    if (this.onGrow) this.onGrow(plant.type, plant.x, plant.y, plant.z);
   }
 
   watchDrift(x, y, z) {

@@ -154,4 +154,17 @@ export class Sound {
       this.tone(440 * 2 ** (semitone / 12), 0.9, { type: 'sine', gain: 0.07, when: i * 0.07 });
     });
   }
+
+  /** A landmark or a new seed kind enters the vale's map. */
+  discover() {
+    this.tone(392, 0.35, { type: 'triangle', gain: 0.06 });
+    this.tone(587, 0.45, { type: 'sine', gain: 0.04, when: 0.09 });
+  }
+
+  /** A seed kind fills its journal page and pays out a rare seed. */
+  mastery() {
+    [0, 4, 7, 12, 19].forEach((semitone, i) => {
+      this.tone(392 * 2 ** (semitone / 12), 1.1, { type: 'triangle', gain: 0.075, when: i * 0.09 });
+    });
+  }
 }

@@ -129,10 +129,13 @@ export const PLAYER = {
 };
 
 /** Seconds a sown seed needs to become its block; a rare seed blooms twice as fast. */
-export const SEED_GROW_SECONDS = 20;
-export const RARE_GROW_SECONDS = 7;
+export const SEED_GROW_SECONDS = 15;
+export const RARE_GROW_SECONDS = 6;
 export const HEARTS = 3;
 export const GARDEN_SLOTS = 6;
+
+/** Grow this many of one seed kind to fill its page in the seed journal. */
+export const SEED_MASTERY = 3;
 
 /** The fraction of a seed's growth at which each visible stage begins. */
 export const SEED_STAGES = [0, 0.28, 0.55, 0.8];

@@ -21,7 +21,8 @@ export class Inventory {
 
   reset() {
     for (const item of HOTBAR) this.counts[item.id] = STARTING[item.id] ?? 0;
-    this.selected = 0;
+    // Start holding a seed: the twist is the first thing a new gardener does, not a find.
+    this.selected = HOTBAR.findIndex((item) => item.seed === 'vine');
     this.rare = 0;
   }
 

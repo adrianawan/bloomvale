@@ -70,6 +70,39 @@
     backdrop-filter: blur(4px); opacity: 0.92;
   }
 
+  .journal {
+    position: absolute; top: 72px; right: 22px; width: 252px; padding: 10px 13px 9px;
+    border-radius: 16px; background: rgba(10, 24, 36, 0.66);
+    border: 1px solid rgba(255, 255, 255, 0.15); backdrop-filter: blur(5px);
+    box-shadow: 0 8px 24px rgba(6, 16, 26, 0.24);
+  }
+  .journal-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 10.5px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+    color: #c9ecd2; padding-bottom: 6px;
+  }
+  .journal-head b { color: var(--gold); letter-spacing: 0.04em; }
+  .jrow {
+    display: flex; align-items: center; gap: 8px; padding: 5px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .jdot { width: 10px; height: 10px; border-radius: 3px; flex: 0 0 auto; box-shadow: 0 0 8px currentColor; }
+  .jtext { flex: 1; display: flex; flex-direction: column; line-height: 1.2; font-size: 11.5px; }
+  .jtext b { font-weight: 700; }
+  .jtext span { font-size: 10.5px; opacity: 0.62; }
+  .jpips { display: flex; gap: 3px; }
+  .jpips i {
+    width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.24); transition: background 220ms ease;
+  }
+  .jpips i.on { background: var(--gold); border-color: #ffe9a8; box-shadow: 0 0 7px rgba(255, 215, 106, 0.9); }
+  .jrow.done .jtext b { color: #ffe6a8; }
+  .jrow.done .jdot { box-shadow: 0 0 12px currentColor, 0 0 0 2px rgba(255, 255, 255, 0.18); }
+  .journal-foot {
+    border-top: 1px solid rgba(255, 255, 255, 0.1); margin-top: 3px; padding-top: 5px;
+    font-size: 10.5px; opacity: 0.68; letter-spacing: 0.02em;
+  }
+
   #crosshair { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%); }
   #crosshair::before, #crosshair::after {
     content: ""; position: absolute; background: rgba(255, 255, 255, 0.85);
@@ -149,7 +182,19 @@
     opacity: 0; pointer-events: none; transition: opacity 280ms ease;
   }
   .screen.on { opacity: 1; pointer-events: auto; }
-  #title { justify-content: flex-start; padding-left: clamp(16px, 4vw, 60px); }
+  #title { justify-content: flex-start; padding-left: clamp(16px, 4vw, 60px); overflow: hidden; }
+  #title .petals { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  #title .petals i {
+    position: absolute; top: -8%; left: var(--x); width: var(--s); height: calc(var(--s) * 0.7);
+    border-radius: 60% 0 60% 60%; opacity: 0.75;
+    background: radial-gradient(circle at 32% 28%, #ffe4f0, #ff9ec4 58%, #e2679b);
+    animation: petalFall var(--d) linear infinite; animation-delay: var(--o);
+  }
+  @keyframes petalFall {
+    0% { transform: translate3d(0, -6vh, 0) rotate(0deg); }
+    50% { transform: translate3d(4vw, 50vh, 0) rotate(190deg); }
+    100% { transform: translate3d(-2vw, 108vh, 0) rotate(380deg); }
+  }
   #title .panel { width: min(600px, 47vw); text-align: left; padding: 34px 38px 28px; }
   #title h1 { font-size: clamp(44px, 6.2vw, 76px); }
   #title .tagline { margin-left: 0; margin-right: 0; }
@@ -214,6 +259,11 @@
     <div class="pips" id="pips"></div>
   </div>
   <div class="clock" id="clock">00:00</div>
+  <div class="journal" id="journal">
+    <div class="journal-head"><span>Seed journal</span><b id="journal-count">0 / 4 pages</b></div>
+    <div id="journal-rows"></div>
+    <div class="journal-foot" id="journal-places">Places found 0 / 7</div>
+  </div>
   <div id="crosshair"></div>
   <div id="prompt"></div>
   <div id="toast"></div>
@@ -223,6 +273,17 @@
 </div>
 
 <div class="screen on" id="title">
+  <div class="petals" aria-hidden="true">
+    <i style="--x: 8%; --s: 13px; --d: 13s; --o: -2s"></i>
+    <i style="--x: 18%; --s: 9px; --d: 17s; --o: -9s"></i>
+    <i style="--x: 31%; --s: 15px; --d: 15s; --o: -5s"></i>
+    <i style="--x: 44%; --s: 8px; --d: 19s; --o: -12s"></i>
+    <i style="--x: 57%; --s: 12px; --d: 14s; --o: -7s"></i>
+    <i style="--x: 68%; --s: 10px; --d: 18s; --o: -1s"></i>
+    <i style="--x: 79%; --s: 16px; --d: 16s; --o: -10s"></i>
+    <i style="--x: 89%; --s: 9px; --d: 12s; --o: -4s"></i>
+    <i style="--x: 96%; --s: 11px; --d: 20s; --o: -15s"></i>
+  </div>
   <div class="panel">
     <div class="kicker">a floating garden sandbox</div>
     <h1>BLOOMVALE</h1>
